@@ -22,6 +22,17 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
+// Flutter passes --dart-define values as a comma-separated list of base64 "KEY=VALUE" entries.
+def dartDefines = [:]
+if (project.hasProperty('dart-defines')) {
+    project.property('dart-defines').split(',').each { entry ->
+        def pair = new String(entry.decodeBase64(), 'UTF-8').split('=', 2)
+        if (pair.length == 2) {
+            dartDefines[pair[0]] = pair[1]
+        }
+    }
+}
+
 android {
     namespace "com.useinsider.flutterdemo"
     compileSdk 36
@@ -47,8 +58,8 @@ android {
         targetSdk flutter.targetSdkVersion
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
-        // FIXME-INSIDER: Please change with your partner name.
-        manifestPlaceholders = [ 'partner': 'your_partner_name' ]
+        // FIXME-INSIDER: Please change with your partner name, or build with --dart-define=INSIDER_PARTNER=<partner>.
+        manifestPlaceholders = [ 'partner': dartDefines['INSIDER_PARTNER'] ?: 'your_partner_name' ]
     }
 
     signingConfigs {

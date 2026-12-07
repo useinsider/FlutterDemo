@@ -33,3 +33,6 @@ Runner/GeneratedPluginRegistrant.*
 !default.pbxuser
 !default.perspectivev3
 **/xcshareddata/swiftpm/
+
+# Written by the Runner scheme pre-action from --dart-define values
+Flutter/DartDefines.xcconfig
