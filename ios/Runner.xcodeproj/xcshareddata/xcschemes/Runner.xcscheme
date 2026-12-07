@@ -22,6 +22,22 @@
                </EnvironmentBuildable>
             </ActionContent>
          </ExecutionAction>
+         <ExecutionAction
+            ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
+            <ActionContent
+               title = "Write Dart Defines xcconfig"
+               scriptText = "out=&quot;${SRCROOT}/Flutter/DartDefines.xcconfig&quot;&#10;: &gt; &quot;$out&quot;&#10;for define in $(echo &quot;${DART_DEFINES}&quot; | tr ',' ' '); do&#10;  pair=$(echo &quot;$define&quot; | base64 --decode)&#10;  case &quot;$pair&quot; in&#10;    INSIDER_PARTNER=*) echo &quot;$pair&quot; &gt;&gt; &quot;$out&quot; ;;&#10;  esac&#10;done&#10;">
+               <EnvironmentBuildable>
+                  <BuildableReference
+                     BuildableIdentifier = "primary"
+                     BlueprintIdentifier = "97C146ED1CF9000F007C117D"
+                     BuildableName = "Runner.app"
+                     BlueprintName = "Runner"
+                     ReferencedContainer = "container:Runner.xcodeproj">
+                  </BuildableReference>
+               </EnvironmentBuildable>
+            </ActionContent>
+         </ExecutionAction>
       </PreActions>
       <BuildActionEntries>
          <BuildActionEntry

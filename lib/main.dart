@@ -9,6 +9,7 @@ import 'package:flutter_demo/insider/gdpr.dart';
 import 'package:flutter_demo/insider/page_visit.dart';
 import 'package:flutter_demo/insider/product.dart';
 import 'package:flutter_demo/insider/purchase.dart';
+import 'package:flutter_demo/insider/reinit.dart';
 import 'package:flutter_demo/insider/smart_recommender.dart';
 import 'package:flutter_demo/insider/user_attribute.dart';
 import 'package:flutter_demo/insider/user_identifier.dart';
@@ -26,32 +27,55 @@ import 'package:flutter_demo/theme/insider_theme.dart';
 import 'package:flutter_insider/flutter_insider.dart';
 import 'package:flutter_insider/enum/InsiderCallbackAction.dart';
 
+// FIXME-INSIDER: Please change with your partner name, or build with
+// --dart-define=INSIDER_PARTNER=<partner> (also sets the URL scheme on both platforms).
+const String insiderPartnerName = String.fromEnvironment('INSIDER_PARTNER',
+    defaultValue: 'your_partner_name');
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initFirebaseMessaging();
   runApp(const InsiderDemo());
 }
 
+/// Logs every callback the SDK delivers to [FlutterInsider.init].
+void handleInsiderCallback(int type, dynamic data) {
+  switch (type) {
+    case InsiderCallbackAction.NOTIFICATION_OPEN:
+      logInsider('[INSIDER][NOTIFICATION_OPEN]: $data');
+      break;
+    case InsiderCallbackAction.INAPP_BUTTON_CLICK:
+      logInsider('[INSIDER][INAPP_BUTTON_CLICK]: $data');
+      break;
+    case InsiderCallbackAction.TEMP_STORE_PURCHASE:
+      logInsider('[INSIDER][TEMP_STORE_PURCHASE]: $data');
+      break;
+    case InsiderCallbackAction.TEMP_STORE_ADDED_TO_CART:
+      logInsider('[INSIDER][TEMP_STORE_ADDED_TO_CART]: $data');
+      break;
+    case InsiderCallbackAction.TEMP_STORE_CUSTOM_ACTION:
+      logInsider('[INSIDER][TEMP_STORE_CUSTOM_ACTION]: $data');
+      break;
+    case InsiderCallbackAction.INAPP_SEEN:
+      logInsider('[INSIDER][INAPP_SEEN]: $data');
+      break;
+    case InsiderCallbackAction.SESSION_STARTED:
+      logInsider('[INSIDER][SESSION_STARTED]: $data');
+      break;
+    default:
+      logInsider(
+          '[INSIDER][InsiderCallbackAction]: Unregistered Action! type: $type, data: $data');
+      break;
+  }
+}
+
 class InsiderDemo extends StatelessWidget {
   const InsiderDemo({super.key});
 
   Future initInsider() async {
-    // FIXME-INSIDER: Please change with your partner name and app group.
-    await FlutterInsider.Instance.init(
-        "your_partner_name", "group.com.useinsider.mobile-ios",
-        (int type, dynamic data) {
-      switch (type) {
-        case InsiderCallbackAction.NOTIFICATION_OPEN:
-          logInsider('[INSIDER][NOTIFICATION_OPEN]: $data');
-          break;
-        case InsiderCallbackAction.TEMP_STORE_CUSTOM_ACTION:
-          logInsider('[INSIDER][TEMP_STORE_CUSTOM_ACTION]: $data');
-          break;
-        default:
-          logInsider('[INSIDER][InsiderCallbackAction]: Unregistered Action!');
-          break;
-      }
-    });
+    // FIXME-INSIDER: Please change with your app group.
+    await FlutterInsider.Instance.init(insiderPartnerName,
+        "group.com.useinsider.mobile-ios", handleInsiderCallback);
 
     // This is an utility method, if you want to handle the push permission in iOS own your own you can omit the following method.
     FlutterInsider.Instance.setActiveForegroundPushView();
@@ -126,6 +150,8 @@ class _HomePageState extends State<HomePage> {
                     PageVisit(),
                     CustomTitle(title: 'GDPR'),
                     GDPR(),
+                    CustomTitle(title: 'Reinit'),
+                    Reinit(),
                     CustomTitle(title: 'App Cards'),
                     AppCards(),
                     CustomTitle(title: 'Content Optimizer'),

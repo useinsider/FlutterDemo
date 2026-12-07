@@ -10,3 +10,7 @@
 
 MARKETING_VERSION = 1.0.0
 CURRENT_PROJECT_VERSION = 1
+
+// FIXME-INSIDER: Please change with your partner name, or build with --dart-define=INSIDER_PARTNER=<partner>.
+INSIDER_PARTNER = {your_partner_name}
+#include? "Flutter/DartDefines.xcconfig"
