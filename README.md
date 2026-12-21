@@ -104,7 +104,7 @@ dart pub global activate flutterfire_cli
 flutterfire configure
 ```
 
-Without this step the app still runs; Firebase is skipped with a `[FCM] Firebase not configured` log and only the Insider SDK is active.
+Without this step the app still runs and Firebase is skipped with a `[FCM] Firebase not configured` log. On Android, Insider pushes are then not shown either: `firebase_messaging`'s service receives every push and only the Dart bridge hands Insider ones to the SDK, so the bridge needs a configured Firebase (see [Firebase Messaging alongside Insider](#firebase-messaging-alongside-insider)).
 
 ### 2. Configure Your App
 
@@ -474,7 +474,7 @@ Two services listen for `com.google.firebase.MESSAGING_EVENT`: the Insider SDK's
 - If `FlutterFirebaseMessagingService` wins, the Dart bridge above forwards Insider messages to the SDK and nothing else is needed.
 - If `InsiderFirebaseMessagingService` wins, Insider pushes are handled natively but the SDK drops every other message. Give Firebase's service precedence by re-declaring it in `android/app/src/main/AndroidManifest.xml` with a higher `android:priority` on its intent filter (`tools:node="merge"`), and let the bridge do the routing.
 
-In this demo the merged manifest lists `FlutterFirebaseMessagingService` first and both services share the default priority, so Firebase's service receives the messages and the bridge routes Insider ones; no manifest change is needed.
+In this demo the merged manifest lists `FlutterFirebaseMessagingService` first and both services share the default priority, so Firebase's service receives the messages and the bridge routes Insider ones; no manifest change is needed. Because of this, Insider pushes on Android depend on Firebase being configured: with the placeholder `lib/firebase_options.dart` the bridge never starts and Insider pushes are queued in `firebase_messaging` without being shown.
 
 ## Runtime Permissions (Android)
 

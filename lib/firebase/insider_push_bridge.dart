@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_insider/flutter_insider.dart';
 
 import 'package:flutter_demo/components/playground_console.dart';
@@ -66,6 +67,16 @@ Future<bool> initFirebaseMessaging() async {
 
 Future<void> logFcmToken() async {
   if (Firebase.apps.isEmpty) return;
-  final token = await FirebaseMessaging.instance.getToken();
-  logInsider('[FCM][token]: $token');
+  final messaging = FirebaseMessaging.instance;
+  // On iOS getToken throws apns-token-not-set until APNs has delivered the device token.
+  if (defaultTargetPlatform == TargetPlatform.iOS) {
+    for (var i = 0; i < 120 && await messaging.getAPNSToken() == null; i++) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    if (await messaging.getAPNSToken() == null) {
+      logInsider('[FCM][token]: APNs token not received yet');
+      return;
+    }
+  }
+  logInsider('[FCM][token]: ${await messaging.getToken()}');
 }
