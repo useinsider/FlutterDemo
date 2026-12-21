@@ -16,11 +16,19 @@ import '../firebase_options.dart';
 bool _isInsiderMessage(RemoteMessage message) =>
     message.data['source'] == 'Insider';
 
+// Firebase raises a native exception on the placeholder's empty options; Dart cannot catch it.
+bool _firebaseConfigured() {
+  final options = DefaultFirebaseOptions.currentPlatform;
+  return options.appId.isNotEmpty && options.apiKey.isNotEmpty;
+}
+
 /// Runs in its own isolate when a message arrives while the app is in the
 /// background or terminated, so Firebase has to be initialized again here.
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  if (_firebaseConfigured()) {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  }
   await routeMessage(message, origin: 'background');
 }
 
@@ -34,35 +42,32 @@ Future<void> routeMessage(RemoteMessage message,
   print('[FCM][$origin]: ${message.data}');
 }
 
-/// Initializes Firebase and wires the message listeners.
+/// Wires the message listeners and, when it is configured, initializes Firebase.
 ///
-/// Returns `false` when Firebase is not configured yet (the placeholder
-/// `firebase_options.dart` is still in place). The app still runs, but on
-/// Android Insider pushes are not shown either: they reach the SDK only
-/// through this bridge.
+/// The listeners do not need an initialized Firebase app, so Insider pushes
+/// reach the SDK even while the placeholder `firebase_options.dart` is in
+/// place. Returns whether Firebase itself is available.
 bool _listening = false;
 
 Future<bool> initFirebaseMessaging() async {
-  final options = DefaultFirebaseOptions.currentPlatform;
-  // Firebase raises a native exception on empty options; Dart cannot catch it.
-  if (options.appId.isEmpty || options.apiKey.isEmpty) {
-    print('[FCM] Firebase not configured, run flutterfire configure');
+  if (!_listening) {
+    _listening = true;
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    FirebaseMessaging.onMessage
+        .listen((message) => routeMessage(message, origin: 'foreground'));
+    FirebaseMessaging.onMessageOpenedApp
+        .listen((message) => logInsider('[FCM][opened]: ${message.data}'));
+  }
+  if (!_firebaseConfigured()) {
+    print('[FCM] Firebase not configured, run flutterfire configure; Insider pushes still work');
     return false;
   }
   try {
-    await Firebase.initializeApp(options: options);
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   } catch (error) {
     print('[FCM] Firebase initialization failed: $error');
     return false;
   }
-  if (_listening) return true;
-  _listening = true;
-
-  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-  FirebaseMessaging.onMessage
-      .listen((message) => routeMessage(message, origin: 'foreground'));
-  FirebaseMessaging.onMessageOpenedApp
-      .listen((message) => logInsider('[FCM][opened]: ${message.data}'));
   return true;
 }
 
