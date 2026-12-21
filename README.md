@@ -422,6 +422,8 @@ The storyboard references `NotificationViewController` without a module. The Swi
 
 Rich push needs no extra setup on Android: the Insider SDK builds the notification, including image and carousel content, itself. No messaging service code is needed in the app. The `flutter_insider` plugin depends on Firebase Cloud Messaging and Huawei Push and hands Insider messages to the SDK itself; you only supply the configuration files:
 
+> In this demo `firebase_messaging` receives every push first, so Insider pushes on Android also need the Dart side of Firebase configured with `flutterfire configure` (see [Firebase Messaging alongside Insider](#firebase-messaging-alongside-insider)).
+
 - `android/app/google-services.json` — read by the Google Services plugin at build time.
 - `android/app/agconnect-services.json` — read by the AppGallery Connect plugin at build time.
 
@@ -474,7 +476,7 @@ Two services listen for `com.google.firebase.MESSAGING_EVENT`: the Insider SDK's
 - If `FlutterFirebaseMessagingService` wins, the Dart bridge above forwards Insider messages to the SDK and nothing else is needed.
 - If `InsiderFirebaseMessagingService` wins, Insider pushes are handled natively but the SDK drops every other message. Give Firebase's service precedence by re-declaring it in `android/app/src/main/AndroidManifest.xml` with a higher `android:priority` on its intent filter (`tools:node="merge"`), and let the bridge do the routing.
 
-In this demo the merged manifest lists `FlutterFirebaseMessagingService` first and both services share the default priority, so Firebase's service receives the messages and the bridge routes Insider ones; no manifest change is needed. Because of this, Insider pushes on Android depend on Firebase being configured: with the placeholder `lib/firebase_options.dart` the bridge never starts and Insider pushes are queued in `firebase_messaging` without being shown.
+In this demo the merged manifest lists `FlutterFirebaseMessagingService` first and both services share the default priority, so Firebase's service receives the messages and the bridge routes Insider ones; no manifest change is needed. Because of this, Insider pushes on Android depend on Firebase being configured: with the placeholder `lib/firebase_options.dart` no background handler is registered, so `firebase_messaging` drops each push (logcat: `A background message could not be handled in Dart as no onBackgroundMessage handler has been registered.`) and Insider pushes are not shown.
 
 ## Runtime Permissions (Android)
 

@@ -37,8 +37,9 @@ Future<void> routeMessage(RemoteMessage message,
 /// Initializes Firebase and wires the message listeners.
 ///
 /// Returns `false` when Firebase is not configured yet (the placeholder
-/// `firebase_options.dart` is still in place); the app then runs with the
-/// Insider SDK alone.
+/// `firebase_options.dart` is still in place). The app still runs, but on
+/// Android Insider pushes are not shown either: they reach the SDK only
+/// through this bridge.
 bool _listening = false;
 
 Future<bool> initFirebaseMessaging() async {
