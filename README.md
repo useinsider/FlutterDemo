@@ -348,10 +348,14 @@ An app that has not adopted UIScene does not need a scene delegate for this.
 
 ```dart
 await FlutterInsider.Instance.init(/* ... */);
-await FlutterInsider.Instance.handleUniversalLink(launchUrl);
+
+final String? launchUrl = await AppLinks().getInitialLinkString(); // app_links package
+if (launchUrl != null) {
+  await FlutterInsider.Instance.handleUniversalLink(launchUrl);
+}
 ```
 
-Do not forward universal links from the scene delegate: the SDK is not initialized there yet, so a user's earlier GDPR refusal is not applied. Get `launchUrl` with a package such as `app_links`. On Android, also pass the App Links that arrive while the app is running. This demo does not use universal links.
+Do not forward universal links from the scene delegate: the SDK is not initialized there yet, so a user's earlier GDPR refusal is not applied. On Android, also pass the App Links that arrive while the app is running. This demo does not use universal links.
 
 ## SDK Initialization
 
@@ -530,14 +534,14 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 // In main(), before runApp()
 WidgetsFlutterBinding.ensureInitialized();
-await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 FirebaseMessaging.onMessage.listen((m) => routeMessage(m, origin: 'foreground'));
+await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 ```
 
-If your background handler uses other Firebase services, initialize Firebase in it first, and make sure a failure there does not prevent `routeMessage` from running.
+Add the listeners before `Firebase.initializeApp`, as above, so Insider pushes are still forwarded if Firebase fails to start; handle that error so it does not stop `runApp`. If your background handler uses other Firebase services, initialize Firebase in it first, and make sure a failure there does not prevent `routeMessage` from running.
 
-To trigger push open tracking for an Insider message you render yourself in the foreground, use `triggerPushProcessWithNotificationData` instead of `handleNotification`.
+On Android, to trigger push open tracking for an Insider message you render yourself in the foreground, use `triggerPushProcessWithNotificationData` instead of `handleNotification`. On iOS the SDK tracks opens through the notification center delegate.
 
 ### iOS
 
