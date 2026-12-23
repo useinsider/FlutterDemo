@@ -85,6 +85,14 @@ Future<void> logFcmToken() async {
 
 Future<void> _logFcmToken() async {
   final messaging = FirebaseMessaging.instance;
+  String? last;
+  // Android reports the first token through both getToken and onTokenRefresh.
+  void log(String? token) {
+    if (token != null && token == last) return;
+    last = token;
+    logInsider('[FCM][token]: $token');
+  }
+
   try {
     // On iOS getToken throws apns-token-not-set until APNs has delivered the device token.
     if (defaultTargetPlatform == TargetPlatform.iOS) {
@@ -96,11 +104,10 @@ Future<void> _logFcmToken() async {
         await messaging.getAPNSToken() == null) {
       logInsider('[FCM][token]: APNs token not received yet');
     } else {
-      logInsider('[FCM][token]: ${await messaging.getToken()}');
+      log(await messaging.getToken());
     }
   } catch (error) {
     logInsider('[FCM][token]: $error');
   }
-  messaging.onTokenRefresh
-      .listen((token) => logInsider('[FCM][token]: $token'));
+  messaging.onTokenRefresh.listen(log);
 }

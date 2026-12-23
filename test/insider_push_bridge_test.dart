@@ -70,7 +70,7 @@ void main() {
 
   // The token is logged once per process, so the iOS flow is a single test:
   // APNs never answers, then Firebase delivers a late token.
-  testWidgets('gives up on APNs after two minutes and logs a late token',
+  testWidgets('gives up on APNs after two minutes and logs a late token once',
       (WidgetTester tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
@@ -91,13 +91,15 @@ void main() {
           <String>['[FCM][token]: APNs token not received yet']);
       expect(messagingCalls, isNot(contains('Messaging#getToken')));
 
-      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-        _messaging.name,
-        _messaging.codec.encodeMethodCall(
-            const MethodCall('Messaging#onTokenRefresh', 'late-token')),
-        (_) {},
-      );
-      await tester.pump();
+      for (int i = 0; i < 2; i++) {
+        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          _messaging.name,
+          _messaging.codec.encodeMethodCall(
+              const MethodCall('Messaging#onTokenRefresh', 'late-token')),
+          (_) {},
+        );
+        await tester.pump();
+      }
       expect(PlaygroundLog.instance.lines.last, '[FCM][token]: late-token');
       expect(PlaygroundLog.instance.lines, hasLength(2));
     } finally {
