@@ -93,6 +93,7 @@ Future<void> _logFcmToken() async {
     logInsider('[FCM][token]: $token');
   }
 
+  messaging.onTokenRefresh.listen(log);
   try {
     // On iOS getToken throws apns-token-not-set until APNs has delivered the device token.
     if (defaultTargetPlatform == TargetPlatform.iOS) {
@@ -109,5 +110,4 @@ Future<void> _logFcmToken() async {
   } catch (error) {
     logInsider('[FCM][token]: $error');
   }
-  messaging.onTokenRefresh.listen(log);
 }

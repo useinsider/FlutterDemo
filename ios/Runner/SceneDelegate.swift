@@ -16,8 +16,5 @@ public final class SceneDelegate: FlutterSceneDelegate {
         for urlContext in connectionOptions.urlContexts {
             Insider.handle(urlContext.url)
         }
-        for userActivity in connectionOptions.userActivities {
-            Insider.handleUniversalLink(userActivity)
-        }
     }
 }

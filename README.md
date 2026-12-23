@@ -323,7 +323,7 @@ In an app that uses the UIScene lifecycle, register the plugins in `didInitializ
 
 ### Links that launch the app
 
-The SDK handles links by itself while the app is running. With UIScene, a link that **launches** the app is delivered only to the scene delegate, so forward it. Without this, registering a test device with a QR code fails when the app is closed, and universal links that launch the app are not tracked:
+**URL scheme.** The SDK handles `insideryourpartnername://` links by itself while the app is running. With UIScene, a link that **launches** the app is delivered only to the scene delegate, so forward it. Without this, registering a test device with a QR code fails when the app is closed:
 
 ```swift
 import Flutter
@@ -338,14 +338,20 @@ class SceneDelegate: FlutterSceneDelegate {
         for urlContext in connectionOptions.urlContexts {
             Insider.handle(urlContext.url)
         }
-        for userActivity in connectionOptions.userActivities {
-            Insider.handleUniversalLink(userActivity)
-        }
     }
 }
 ```
 
 An app that has not adopted UIScene does not need a scene delegate for this.
+
+**Universal links.** If your campaigns use universal links, add your domain to the app target's **Associated Domains** capability (`applinks:your.domain`). Pass the link that launched the app to the SDK from Dart, **after** `init` completes:
+
+```dart
+await FlutterInsider.Instance.init(/* ... */);
+await FlutterInsider.Instance.handleUniversalLink(launchUrl);
+```
+
+Do not forward universal links from the scene delegate: the SDK is not initialized there yet, so a user's earlier GDPR refusal is not applied. Get `launchUrl` with a package such as `app_links`. On Android, also pass the App Links that arrive while the app is running. This demo does not use universal links.
 
 ## SDK Initialization
 
@@ -523,6 +529,8 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 }
 
 // In main(), before runApp()
+WidgetsFlutterBinding.ensureInitialized();
+await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 FirebaseMessaging.onMessage.listen((m) => routeMessage(m, origin: 'foreground'));
 ```
