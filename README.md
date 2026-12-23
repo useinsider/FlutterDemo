@@ -104,7 +104,7 @@ dart pub global activate flutterfire_cli
 flutterfire configure
 ```
 
-Without this step the app still runs; Firebase is skipped with a `[FCM] Firebase not configured` log and only the Insider SDK is active.
+Without this step the app still runs; Firebase is not initialized (the log says `[FCM] Firebase not configured`), but the bridge still forwards Insider pushes to the SDK.
 
 ### 2. Configure Your App
 
@@ -420,7 +420,7 @@ The storyboard references `NotificationViewController` without a module. The Swi
 
 ### Android: Firebase and Huawei
 
-Rich push needs no extra setup on Android: the Insider SDK builds the notification, including image and carousel content, itself. No messaging service code is needed in the app. The `flutter_insider` plugin depends on Firebase Cloud Messaging and Huawei Push and hands Insider messages to the SDK itself; you only supply the configuration files:
+Rich push needs no extra setup on Android: the Insider SDK builds the notification, including image and carousel content, itself. No messaging service code is needed in the app, unless it also uses `firebase_messaging` (see [Firebase Messaging alongside Insider](#firebase-messaging-alongside-insider)). The `flutter_insider` plugin depends on Firebase Cloud Messaging and Huawei Push and hands Insider messages to the SDK itself; you only supply the configuration files:
 
 - `android/app/google-services.json` — read by the Google Services plugin at build time.
 - `android/app/agconnect-services.json` — read by the AppGallery Connect plugin at build time.
