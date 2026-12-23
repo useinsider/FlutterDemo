@@ -22,6 +22,15 @@ class FakePlatformViews {
             .add((call.arguments as Map<dynamic, dynamic>)['id'] as int);
         return _nextTextureId++;
       }
+      // The engine answers a resize with the size it applied.
+      if (call.method == 'resize') {
+        final Map<dynamic, dynamic> size =
+            call.arguments as Map<dynamic, dynamic>;
+        return <String, Object?>{
+          'width': size['width'],
+          'height': size['height'],
+        };
+      }
       return null;
     });
 
