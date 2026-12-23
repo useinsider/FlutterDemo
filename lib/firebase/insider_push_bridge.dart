@@ -97,16 +97,12 @@ Future<void> _logFcmToken() async {
   try {
     // On iOS getToken throws apns-token-not-set until APNs has delivered the device token.
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      for (var i = 0; i < 120 && await messaging.getAPNSToken() == null; i++) {
+      for (var i = 0; await messaging.getAPNSToken() == null; i++) {
+        if (i == 120) logInsider('[FCM][token]: APNs token not received yet');
         await Future<void>.delayed(const Duration(seconds: 1));
       }
     }
-    if (defaultTargetPlatform == TargetPlatform.iOS &&
-        await messaging.getAPNSToken() == null) {
-      logInsider('[FCM][token]: APNs token not received yet');
-    } else {
-      log(await messaging.getToken());
-    }
+    log(await messaging.getToken());
   } catch (error) {
     logInsider('[FCM][token]: $error');
   }

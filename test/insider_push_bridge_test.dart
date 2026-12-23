@@ -69,8 +69,8 @@ void main() {
   });
 
   // The token is logged once per process, so the iOS flow is a single test:
-  // APNs never answers, then Firebase delivers a late token.
-  testWidgets('gives up on APNs after two minutes and logs a late token once',
+  // APNs answers after two minutes, and Firebase reports the same token again.
+  testWidgets('keeps waiting for a late APNs token and logs the FCM token once',
       (WidgetTester tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
@@ -91,6 +91,9 @@ void main() {
           <String>['[FCM][token]: APNs token not received yet']);
       expect(messagingCalls, isNot(contains('Messaging#getToken')));
 
+      answer = (MethodCall call) => <String, String?>{'token': 'late-token'};
+      await tester.pump(const Duration(seconds: 1));
+      expect(PlaygroundLog.instance.lines.last, '[FCM][token]: late-token');
       for (int i = 0; i < 2; i++) {
         await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
           _messaging.name,
