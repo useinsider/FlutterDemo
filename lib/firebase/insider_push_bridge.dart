@@ -27,7 +27,11 @@ bool _firebaseConfigured() {
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   if (_firebaseConfigured()) {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    try {
+      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    } catch (error) {
+      print('[FCM][background] Firebase initialization failed: $error');
+    }
   }
   await routeMessage(message, origin: 'background');
 }
@@ -42,13 +46,13 @@ Future<void> routeMessage(RemoteMessage message,
   print('[FCM][$origin]: ${message.data}');
 }
 
+bool _listening = false;
+
 /// Wires the message listeners and, when it is configured, initializes Firebase.
 ///
 /// The listeners do not need an initialized Firebase app, so Insider pushes
 /// reach the SDK even while the placeholder `firebase_options.dart` is in
 /// place. Returns whether Firebase itself is available.
-bool _listening = false;
-
 Future<bool> initFirebaseMessaging() async {
   if (!_listening) {
     _listening = true;
@@ -71,18 +75,39 @@ Future<bool> initFirebaseMessaging() async {
   return true;
 }
 
+Future<void>? _fcmTokenLog;
+
+/// Logs the FCM token once per run, and again whenever Firebase replaces it.
 Future<void> logFcmToken() async {
   if (Firebase.apps.isEmpty) return;
+  await (_fcmTokenLog ??= _logFcmToken());
+}
+
+Future<void> _logFcmToken() async {
   final messaging = FirebaseMessaging.instance;
-  // On iOS getToken throws apns-token-not-set until APNs has delivered the device token.
-  if (defaultTargetPlatform == TargetPlatform.iOS) {
-    for (var i = 0; i < 120 && await messaging.getAPNSToken() == null; i++) {
-      await Future<void>.delayed(const Duration(seconds: 1));
-    }
-    if (await messaging.getAPNSToken() == null) {
-      logInsider('[FCM][token]: APNs token not received yet');
-      return;
-    }
+  String? last;
+  // Android reports the first token through both getToken and onTokenRefresh.
+  void log(String? token) {
+    if (token != null && token == last) return;
+    last = token;
+    logInsider('[FCM][token]: $token');
   }
-  logInsider('[FCM][token]: ${await messaging.getToken()}');
+
+  messaging.onTokenRefresh.listen(log);
+  try {
+    // On iOS getToken throws apns-token-not-set until APNs has delivered the device token.
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      for (var i = 0; i < 120 && await messaging.getAPNSToken() == null; i++) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+    }
+    if (defaultTargetPlatform == TargetPlatform.iOS &&
+        await messaging.getAPNSToken() == null) {
+      logInsider('[FCM][token]: APNs token not received yet');
+    } else {
+      log(await messaging.getToken());
+    }
+  } catch (error) {
+    logInsider('[FCM][token]: $error');
+  }
 }

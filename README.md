@@ -26,22 +26,23 @@ The app includes working examples of every major SDK feature, the two iOS push n
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
 - [Swift Package Manager (iOS)](#swift-package-manager-ios)
+- [iOS App and Scene Delegates](#ios-app-and-scene-delegates)
 - [SDK Initialization](#sdk-initialization)
 - [App Frames](#app-frames)
 - [Push Notifications](#push-notifications)
 - [Firebase Messaging alongside Insider](#firebase-messaging-alongside-insider)
 - [Runtime Permissions (Android)](#runtime-permissions-android)
-- [Public API Usage](#public-api-usage)
+- [Common SDK Calls](#common-sdk-calls)
 - [License](#license)
 
 ## Requirements
 
 | Requirement | Minimum |
 |---|---|
-| Flutter | 3.38 (UIScene app delegate, `FlutterImplicitEngineDelegate`) |
-| Dart | The version bundled with Flutter (`flutter_lints` 6 needs 3.8+) |
+| Flutter | 3.38 |
+| Dart | The version bundled with Flutter |
 | iOS | 15.6, Xcode 26.4 |
-| Android | API 24 (Android 7.0), compile SDK 36, target SDK from Flutter (`flutter.targetSdkVersion`) |
+| Android | API 24 (Android 7.0), compile SDK 36 |
 | Android Gradle Plugin | 8.13 (Gradle 9.1) |
 | JDK | 17 |
 
@@ -85,7 +86,7 @@ android/
         └── kotlin/.../MainActivity.kt
 ```
 
-> The two iOS notification extensions are shared by both dependency managers. They link `InsiderMobileAdvancedNotification` from `Runner.app` and carry their own `InsiderInterface.storyboard`, so nothing in them changes when you switch channels.
+> The two iOS notification extensions are shared by both dependency managers. Nothing in them changes when you switch between Swift Package Manager and CocoaPods.
 
 ## Getting Started
 
@@ -104,11 +105,19 @@ dart pub global activate flutterfire_cli
 flutterfire configure
 ```
 
-Without this step the app still runs; Firebase is skipped with a `[FCM] Firebase not configured` log and only the Insider SDK is active.
+Without this step the app still runs; Firebase is not initialized (the log says `[FCM] Firebase not configured`), but the bridge still forwards Insider pushes to the SDK.
 
 ### 2. Configure Your App
 
-The values you must replace in Dart, Swift and Gradle sources are marked with a `FIXME-INSIDER` comment; search for that key to find them. The iOS URL scheme in `ios/Runner/Info.plist`, the App Group in the three `.entitlements` files and the bundle identifiers in the Xcode project carry no marker; they are covered in the iOS steps below.
+The values you must replace in Dart, Swift and Gradle sources are marked with a `FIXME-INSIDER` comment; search for that key to find them. The App Group in the three `.entitlements` files and the bundle identifiers in the Xcode project carry no marker; they are covered in the iOS steps below.
+
+**Partner name.** It is used in three places that must match: `init` in Dart, the iOS URL scheme and the Android manifest placeholder. Set all three at once at build time:
+
+```bash
+flutter run --dart-define=INSIDER_PARTNER=your_partner_name
+```
+
+or edit the default in [`lib/main.dart`](lib/main.dart), [`ios/Version.xcconfig`](ios/Version.xcconfig) and [`android/app/build.gradle`](android/app/build.gradle).
 
 #### Dart (both platforms)
 
@@ -141,7 +150,7 @@ await FlutterInsider.Instance.init(
 
 > **Important:** The App Group identifier must be identical across the main app target, both notification extension targets and the `init` call in `lib/main.dart`. A mismatch will prevent the SDK from sharing data between the app and its extensions.
 
-3. **URL Scheme**: In the `Runner` target's **Info** tab under **URL Types**, set the scheme to match your partner name (e.g., `insideryourpartnername`). This is what lets you register a test device from the panel with a QR code or e-mail.
+3. **URL Scheme**: `insider` followed by your partner name (e.g., `insideryourpartnername`). This demo builds it from `INSIDER_PARTNER`; in your own app, add it in the app target's **Info** tab under **URL Types**. This is what lets you register a test device from the panel with a QR code or e-mail.
 
 #### Android
 
@@ -161,9 +170,9 @@ applicationId "com.your.package.name"
 
 - **Firebase** — drop your `google-services.json` into `android/app`. The file is git-ignored.
 
-- **Huawei** — drop your `agconnect-services.json` into `android/app`. The file is git-ignored. The build applies the AppGallery Connect plugin, so the file is required even if you do not ship to Huawei devices; alternatively remove the `com.huawei.agconnect` lines from `android/build.gradle` and `android/app/build.gradle` and depend on the no-Huawei build of the plugin, published on pub.dev as the `+nh` version of each release (for example `flutter_insider: 5.5.0+nh`).
+- **Huawei** — drop your `agconnect-services.json` into `android/app`. The file is git-ignored. The build applies the AppGallery Connect plugin, so the file is required even if you do not ship to Huawei devices; alternatively remove the `com.huawei.agconnect` lines from `android/build.gradle` and `android/app/build.gradle` and depend on the no-Huawei build of the plugin, published on pub.dev as the `+nh` version of each release (for example `flutter_insider: 5.7.0+nh`).
 
-- **Release signing** — `signingConfigs.release` points at `android/app/insider.jks`, which is not in the repository. Debug builds are unaffected, but a release build fails with `Keystore file '…/android/app/insider.jks' not found` until you point it at your own keystore and credentials.
+- **Release signing** — `signingConfigs.release` points at `android/app/insider.jks`, which is not in the repository. Point it at your own keystore and credentials before a release build; debug builds are unaffected.
 
 - Optionally change the app label in [`android/app/src/main/AndroidManifest.xml`](android/app/src/main/AndroidManifest.xml).
 
@@ -181,7 +190,7 @@ flutter config --enable-swift-package-manager
 flutter pub get
 ```
 
-Flutter generates a Swift package that depends on the `flutter_insider` package, which in turn resolves the native SDKs from [`Insider-iOS-SDK`](https://github.com/useinsider/Insider-iOS-SDK). `flutter build ios` still runs `pod install` for the remaining CocoaPods integration; that is expected. See [Swift Package Manager](#swift-package-manager-ios) for what changes under this channel.
+See [Swift Package Manager](#swift-package-manager-ios) for what changes in your app.
 
 </details>
 
@@ -193,7 +202,7 @@ flutter config --no-enable-swift-package-manager
 flutter pub get
 ```
 
-`pod install` runs as part of `flutter build ios`. If you run it by hand, always run `flutter pub get` first: the `Podfile` reads the channel Flutter recorded in `.flutter-plugins-dependencies` and adds `InsiderMobileAdvancedNotification` to the `Runner` target only in CocoaPods mode.
+`pod install` runs as part of `flutter build ios`. If you run it by hand, always run `flutter pub get` first. The `Podfile` adds `InsiderMobileAdvancedNotification` to the `Runner` target only in CocoaPods mode; `swift_package_manager_enabled?` is a helper defined in [`ios/Podfile`](ios/Podfile).
 
 ```ruby
 target 'Runner' do
@@ -215,11 +224,11 @@ end
 
 </details>
 
-> **Note:** Switching channels makes `pod install` add or remove the `[CP]` build phases in `ios/Runner.xcodeproj/project.pbxproj`. That diff is expected and safe to discard. After changing the native Insider SDK version, run `flutter clean` and delete `~/Library/Developer/Xcode/DerivedData/Runner-*`.
+> **Note:** Switching between the two changes the `[CP]` build phases in `project.pbxproj`; that is expected. After changing the native Insider SDK version, run `flutter clean` and delete `~/Library/Developer/Xcode/DerivedData/Runner-*`.
 
 #### Android
 
-No extra steps: the Gradle wrapper downloads itself on first build and the `flutter_insider` plugin declares the native SDKs (`com.useinsider:insider`, Firebase Messaging, Play Services Location, Huawei Push / Location). The Insider and Huawei Maven repositories are already declared in [`android/build.gradle`](android/build.gradle):
+No extra steps: the `flutter_insider` plugin brings in the native SDKs. The Insider and Huawei Maven repositories are already declared in [`android/build.gradle`](android/build.gradle):
 
 ```groovy
 allprojects {
@@ -267,14 +276,86 @@ flutter config --list | grep swift   # enable-swift-package-manager: true
 
 **What changes.**
 
-- Flutter resolves the plugin's Swift package itself; the plugin needs no `pod install`. `pod install` still runs for any remaining CocoaPods dependencies.
-- The iOS deployment floor of the plugin is `12.0` under Swift Package Manager and `12.2` under CocoaPods. This demo targets `15.6`, above both.
-- The native Insider SDK version comes from a different place on each channel: CocoaPods installs the exact pods pinned in the plugin's podspec, while Swift Package Manager follows the [`Insider-iOS-SDK`](https://github.com/useinsider/Insider-iOS-SDK) package. The two can name different native versions between plugin releases.
+- Flutter resolves the plugin's Swift package itself. `pod install` still runs for any remaining CocoaPods dependencies.
+- The plugin requires iOS `13.0` or later with either dependency manager.
+- The native Insider SDK version can differ between the two: CocoaPods installs the versions pinned by the plugin, while Swift Package Manager resolves the [`Insider-iOS-SDK`](https://github.com/useinsider/Insider-iOS-SDK) package.
 
-**Notification extensions.** Under Swift Package Manager the plugin's package embeds `InsiderMobileAdvancedNotification` in the app, and Xcode passes the package's framework search path to every target, so both extensions link it with a plain `import`. Two things need attention when you adopt it in your own app:
+**Notification extensions.** The plugin's package embeds `InsiderMobileAdvancedNotification` in the app, so both extensions use it with a plain `import`. Two things need attention when you adopt it in your own app:
 
 - Do not also add the `InsiderMobileAdvancedNotification` pod under Swift Package Manager. If CocoaPods embeds the same framework, the build fails with `Multiple commands produce …InsiderMobileAdvancedNotification.framework`. This demo's [`ios/Podfile`](ios/Podfile) adds the pod only `unless swift_package_manager_enabled?`. When you upgrade an app that already builds with Swift Package Manager, remove the pod from the `Podfile` in the same change.
-- The content extension's `InsiderInterface.storyboard` is not exported by the Swift package, so nothing links it for you. Copy it into the content extension target, as this demo does with [`ios/InsiderNotificationContent/InsiderInterface.storyboard`](ios/InsiderNotificationContent/InsiderInterface.storyboard).
+- The content extension's `InsiderInterface.storyboard` is not part of the Swift package. Copy it into the content extension target, as this demo does with [`ios/InsiderNotificationContent/InsiderInterface.storyboard`](ios/InsiderNotificationContent/InsiderInterface.storyboard).
+
+## iOS App and Scene Delegates
+
+The SDK is initialized in Dart, but three cases need native code in your app. See [`AppDelegate.swift`](ios/Runner/AppDelegate.swift) and [`SceneDelegate.swift`](ios/Runner/SceneDelegate.swift).
+
+### Notification center delegate
+
+Set the app delegate as the `UNUserNotificationCenter` delegate in `didFinishLaunchingWithOptions`, before calling `super`. This runs before the SDK is initialized in Dart, which is required for push open tracking and foreground pushes:
+
+```swift
+override func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+) -> Bool {
+    UNUserNotificationCenter.current().delegate = self
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+}
+```
+
+- Do not assign another object as the delegate later; Insider would stop receiving notification callbacks.
+- If you override a `userNotificationCenter` method in your app delegate, call `super` for the notifications you do not handle yourself, so they still reach the plugins.
+- If your app also uses `firebase_messaging`, one more line is needed; see [Firebase Messaging alongside Insider](#firebase-messaging-alongside-insider).
+
+### Plugin registration with UIScene
+
+In an app that uses the UIScene lifecycle, register the plugins in `didInitializeImplicitFlutterEngine` instead of `didFinishLaunchingWithOptions`:
+
+```swift
+@main @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+    func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+        GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    }
+}
+```
+
+`Info.plist` must also name the scene delegate under `UIApplicationSceneManifest`, as in [`ios/Runner/Info.plist`](ios/Runner/Info.plist).
+
+### Links that launch the app
+
+**URL scheme.** The SDK handles `insideryourpartnername://` links by itself while the app is running. With UIScene, a link that **launches** the app is delivered only to the scene delegate, so forward it. Without this, registering a test device with a QR code fails when the app is closed:
+
+```swift
+import Flutter
+import InsiderMobile
+
+class SceneDelegate: FlutterSceneDelegate {
+    override func scene(
+        _ scene: UIScene, willConnectTo session: UISceneSession,
+        options connectionOptions: UIScene.ConnectionOptions
+    ) {
+        super.scene(scene, willConnectTo: session, options: connectionOptions)
+        for urlContext in connectionOptions.urlContexts {
+            Insider.handle(urlContext.url)
+        }
+    }
+}
+```
+
+An app that has not adopted UIScene does not need a scene delegate for this.
+
+**Universal links.** If your campaigns use universal links, add your domain to the app target's **Associated Domains** capability (`applinks:your.domain`). Pass the link that launched the app to the SDK from Dart, **after** `init` completes:
+
+```dart
+await FlutterInsider.Instance.init(/* ... */);
+
+final String? launchUrl = await AppLinks().getInitialLinkString(); // app_links package
+if (launchUrl != null) {
+  await FlutterInsider.Instance.handleUniversalLink(launchUrl);
+}
+```
+
+Do not forward universal links from the scene delegate: the SDK is not initialized there yet, so a user's earlier GDPR refusal is not applied. On Android, also pass the App Links that arrive while the app is running. This demo does not use universal links.
 
 ## SDK Initialization
 
@@ -302,7 +383,7 @@ Future initInsider() async {
 
   // Show push notifications while the app is in the foreground (iOS)
   FlutterInsider.Instance.setActiveForegroundPushView();
-  // Request the push permission (iOS prompt / Android 13+ POST_NOTIFICATIONS)
+  // Request the push permission (iOS only, see Runtime Permissions for Android)
   FlutterInsider.Instance.registerWithQuietPermission(false);
   FlutterInsider.Instance.enableIpCollection(true);
   FlutterInsider.Instance.enableCarrierCollection(true);
@@ -389,8 +470,6 @@ InsiderPushNotification.showInsiderRichPush(
 )
 ```
 
-How the extensions link `InsiderMobileAdvancedNotification` depends on the dependency manager; see [Swift Package Manager](#swift-package-manager-ios).
-
 The Notification Content Extension's `Info.plist` must include the following entries:
 
 ```xml
@@ -416,11 +495,11 @@ The Notification Content Extension's `Info.plist` must include the following ent
 
 This project keeps [`InsiderInterface.storyboard`](ios/InsiderNotificationContent/InsiderInterface.storyboard) inside the Notification Content Extension target, so the same setup works with both Swift Package Manager and CocoaPods and nothing has to be edited after `pod install`.
 
-The storyboard references `NotificationViewController` without a module. The Swift class is therefore declared with `@objc(NotificationViewController)`, which keeps its Objective-C name unmangled so the storyboard can resolve it at runtime. Keep that attribute if you rename or move the class.
+The Swift class must be declared with `@objc(NotificationViewController)`, otherwise the storyboard cannot find it. Keep that attribute if you rename or move the class.
 
 ### Android: Firebase and Huawei
 
-Rich push needs no extra setup on Android: the Insider SDK builds the notification, including image and carousel content, itself. No messaging service code is needed in the app. The `flutter_insider` plugin depends on Firebase Cloud Messaging and Huawei Push and hands Insider messages to the SDK itself; you only supply the configuration files:
+Rich push needs no extra setup on Android: the Insider SDK builds the notification, including image and carousel content, itself. No messaging service code is needed in the app, unless it also uses `firebase_messaging` (see [Firebase Messaging alongside Insider](#firebase-messaging-alongside-insider)). The `flutter_insider` plugin depends on Firebase Cloud Messaging and Huawei Push and hands Insider messages to the SDK itself; you only supply the configuration files:
 
 - `android/app/google-services.json` — read by the Google Services plugin at build time.
 - `android/app/agconnect-services.json` — read by the AppGallery Connect plugin at build time.
@@ -447,34 +526,46 @@ Future<void> routeMessage(RemoteMessage message, {required String origin}) async
   print('[FCM][$origin]: ${message.data}');
 }
 
-FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler); // calls routeMessage
+// Must be a top-level function; it runs in its own isolate on Android.
+@pragma('vm:entry-point')
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await routeMessage(message, origin: 'background');
+}
+
+// In main(), before runApp()
+WidgetsFlutterBinding.ensureInitialized();
+FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 FirebaseMessaging.onMessage.listen((m) => routeMessage(m, origin: 'foreground'));
+await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 ```
 
-To trigger push open tracking for an Insider message you render yourself in the foreground, use `triggerPushProcessWithNotificationData` instead of `handleNotification`.
+Add the listeners before `Firebase.initializeApp`, as above, so Insider pushes are still forwarded if Firebase fails to start; handle that error so it does not stop `runApp`. If your background handler uses other Firebase services, initialize Firebase in it first, and make sure a failure there does not prevent `routeMessage` from running.
+
+On Android, to trigger push open tracking for an Insider message you render yourself in the foreground, use `triggerPushProcessWithNotificationData` instead of `handleNotification`. On iOS the SDK tracks opens through the notification center delegate.
 
 ### iOS
 
-Keep the app delegate as the `UNUserNotificationCenter` delegate and let Firebase Messaging configure itself right after it, both before calling `super`. Flutter forwards every notification callback to all registered plugins, so the Insider SDK and Firebase Messaging both see each notification. The Firebase call is required because this app adopts the UIScene lifecycle and plugins register after `didFinishLaunchingWithOptions` returns:
+Keep the app delegate as the `UNUserNotificationCenter` delegate and let Firebase Messaging configure itself right after it, both before calling `super`:
 
 ```swift
+import firebase_messaging
+
 UNUserNotificationCenter.current().delegate = self
 FLTFirebaseMessagingPlugin.configureNotificationCenterDelegate()
 return super.application(application, didFinishLaunchingWithOptions: launchOptions)
 ```
 
-Replacing the delegate with Firebase's own (dropping the first line) stops Insider from receiving notification callbacks.
-
-This ordering was verified on a simulator with `xcrun simctl push` payloads in the foreground: the Insider SDK's notification hook fires for both Insider and non-Insider payloads with the delegate line in place, and stops firing without it. Background and terminated-state delivery depends on APNs and a configured Firebase project and was not exercised here. On iOS the background handler runs on the main Flutter engine; on Android `firebase_messaging` starts a separate `FlutterEngine` that registers all plugins, so `handleNotification` is available in both cases.
+- Keep the first line: with Firebase as the delegate, Insider does not receive notification callbacks.
+- The second line is required in apps that use the UIScene lifecycle, because their plugins register after this method returns.
 
 ### Android
 
-Two services listen for `com.google.firebase.MESSAGING_EVENT`: the Insider SDK's own `InsiderFirebaseMessagingService` and `firebase_messaging`'s `FlutterFirebaseMessagingService`. Android delivers each message to a single service, chosen from the merged manifest, so check `build/app/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml` after the first debug build:
+Two services listen for `com.google.firebase.MESSAGING_EVENT`: the Insider SDK's own `InsiderFirebaseMessagingService` and `firebase_messaging`'s `FlutterFirebaseMessagingService`. Android delivers each message to a single service, so check `build/app/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml` after the first debug build:
 
 - If `FlutterFirebaseMessagingService` wins, the Dart bridge above forwards Insider messages to the SDK and nothing else is needed.
 - If `InsiderFirebaseMessagingService` wins, Insider pushes are handled natively but the SDK drops every other message. Give Firebase's service precedence by re-declaring it in `android/app/src/main/AndroidManifest.xml` with a higher `android:priority` on its intent filter (`tools:node="merge"`), and let the bridge do the routing.
 
-In this demo the merged manifest lists `FlutterFirebaseMessagingService` first and both services share the default priority, so Firebase's service receives the messages and the bridge routes Insider ones; no manifest change is needed.
+In this demo Firebase's service receives the messages, so no manifest change is needed.
 
 ## Runtime Permissions (Android)
 
@@ -494,55 +585,22 @@ The demo declares them in [`android/app/src/main/AndroidManifest.xml`](android/a
 <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 ```
 
-> **Note:** `ACCESS_COARSE_LOCATION` is not declared in the demo's own manifest; it reaches the merged manifest through the Huawei location library that `flutter_insider` depends on. The `+nh` build of the plugin drops that library, and on Android 12 (API 31) and above an app that requests fine location must request coarse location too. Declare `ACCESS_COARSE_LOCATION` in your own manifest rather than relying on a dependency to add it.
+> **Note:** On Android 12 (API 31) and above, an app that requests fine location must request coarse location too. Declare `ACCESS_COARSE_LOCATION` in your own manifest; this demo gets it only through a Huawei dependency, which the `+nh` build of the plugin does not include.
 
-`registerWithQuietPermission(false)` in the initialization above triggers the push permission prompt. Location permissions must be requested by the app before calling `startTrackingGeofence()`; use a package such as `permission_handler` for that in your own app.
+The SDK does not show the Android permission prompts; your app must request each permission itself, for example with the `permission_handler` package. `registerWithQuietPermission` applies to iOS only. Until the user grants `POST_NOTIFICATIONS` on Android 13+, Insider pushes are not shown. Request the location permissions before calling `startTrackingGeofence()`.
 
-## Public API Usage
+## Common SDK Calls
 
-Every public call of `flutter_insider` 5.5.0, grouped by area. All calls go through the `FlutterInsider.Instance` singleton unless noted. Values in the snippets are examples.
+The calls most integrations need. For everything else, such as smart recommendations, content optimizer, wishlist, message center and App Cards, see the [Flutter SDK documentation](https://academy.insiderone.com/docs/flutter-integration); [`lib/insider/`](lib/insider) has working examples for most of them.
 
 ```dart
 import 'package:flutter_insider/flutter_insider.dart';
-import 'package:flutter_insider/enum/ContentOptimizerDataType.dart';
-import 'package:flutter_insider/enum/InsiderCallbackAction.dart';
 import 'package:flutter_insider/enum/InsiderGender.dart';
-import 'package:flutter_insider/src/identifiers.dart'; // FlutterInsiderIdentifiers is not re-exported
 
 final insider = FlutterInsider.Instance;
 ```
 
-### Initialization
-
-```dart
-// partnerName, appGroup (iOS), callback(type, data); appIdentifier is optional.
-await insider.init('your_partner_name', 'group.com.example.app',
-    (int type, dynamic data) {
-  if (type == InsiderCallbackAction.NOTIFICATION_OPEN) { /* push opened */ }
-}, appIdentifier: 'com.example.app');
-
-// Same, against a custom endpoint.
-await insider.initWithCustomEndpoint('your_partner_name',
-    'group.com.example.app', 'https://custom.endpoint.example', (type, data) {});
-
-// Switch to another partner at runtime.
-await insider.reinitWithPartnerName('another_partner');
-```
-
-Callback types (`InsiderCallbackAction`): `NOTIFICATION_OPEN`, `INAPP_BUTTON_CLICK`, `TEMP_STORE_PURCHASE`, `TEMP_STORE_ADDED_TO_CART`, `TEMP_STORE_CUSTOM_ACTION`, `INAPP_SEEN`, `SESSION_STARTED`.
-
-`initFlutterBase` and `registerEventChannel` are public only because `init` uses them; call `init` / `initWithCustomEndpoint` instead.
-
-### Insider ID
-
-```dart
-final String? insiderID = await insider.getInsiderID();
-await insider.registerInsiderIDListener((insiderID) => print(insiderID));
-```
-
-### User attributes
-
-`getCurrentUser()` returns a `FlutterInsiderUser`; every setter returns the user, so calls chain.
+### User attributes and consent
 
 ```dart
 final user = insider.getCurrentUser()!;
@@ -550,44 +608,15 @@ final user = insider.getCurrentUser()!;
 user
   ..setName('Jane')
   ..setSurname('Doe')
-  ..setEmail('jane@example.com')
-  ..setPhoneNumber('+905551112233')
-  ..setAge(30)
-  ..setGender(InsiderGender.FEMALE) // MALE, FEMALE, OTHER
+  ..setGender(InsiderGender.FEMALE)
   ..setBirthday(DateTime(1995, 4, 12))
   ..setLanguage('en')
-  ..setLocale('en_US')
-  ..setFacebookID('fb-123')
-  ..setTwitterID('tw-123');
-
-// Opt-ins
-user
   ..setEmailOptin(true)
   ..setSMSOptin(true)
   ..setPushOptin(true)
-  ..setLocationOptin(true)
-  ..setWhatsappOptin(false)
-  ..setPromotionalOptin(true);
+  ..setCustomAttributeWithString('membership', 'gold');
 
-// Custom attributes
-user
-  ..setCustomAttributeWithString('membership', 'gold')
-  ..setCustomAttributeWithInt('visits', 12)
-  ..setCustomAttributeWithDouble('score', 4.5)
-  ..setCustomAttributeWithBoolean('vip', true)
-  ..setCustomAttributeWithDate('last_order', DateTime.now())
-  ..setCustomAttributeWithArray('interests', ['shoes', 'bags'])
-  ..unsetCustomAttribute('membership');
-
-// Object-array custom attributes
-user
-  ..addObjectsToCustomAttribute('addresses', [
-    {'id': 'home', 'city': 'Istanbul'},
-  ])
-  ..mergeObjectsInCustomAttribute(
-      'addresses', {'id': 'home'}, {'city': 'Ankara'})
-  ..removeObjectsFromCustomAttribute('addresses', {'id': 'home'})
-  ..removeObjectsFromCustomAttribute('addresses'); // omitting the match clears the whole attribute
+await insider.setGDPRConsent(true);
 ```
 
 ### Login and logout
@@ -596,285 +625,42 @@ user
 final identifiers = FlutterInsiderIdentifiers()
   ..addEmail('jane@example.com')
   ..addPhoneNumber('+905551112233')
-  ..addUserID('user-42')
-  ..addCustomIdentifier('loyalty_id', 'L-9');
-final Map? raw = identifiers.getIdentifiers();
+  ..addUserID('user-42');
 
 user.login(identifiers, insiderIDResult: (id) => print(id));
-final String? idAfterLogin = await user.loginAsync(identifiers,
-    timeout: const Duration(seconds: 10));
-
 await user.logout();
-
-user.logoutResettingInsiderID([identifiers], insiderIDResult: (id) {});
-final String? idAfterReset = await user.logoutResettingInsiderIDAsync(null,
-    timeout: const Duration(seconds: 10));
 ```
 
 ### Events
 
-`tagEvent` returns a `FlutterInsiderEvent`; add parameters, then `build()` sends it.
+`build()` sends the event.
 
 ```dart
 await insider
     .tagEvent('video_watched')
     .addParameterWithString('title', 'Trailer')
     .addParameterWithInt('seconds', 42)
-    .addParameterWithDouble('progress', 0.7)
-    .addParameterWithBoolean('completed', false)
-    .addParameterWithDate('watched_at', DateTime.now())
-    .addParameterWithStringArray('tags', ['action', 'new'])
-    .addParameterWithArray('genres', ['drama'])
-    .addParameterWithNumericArray('ratings', [4, 4.5])
-    .addParameterWithObjectArray('items', [
-      {'id': 'p1', 'qty': 2},
-    ])
     .build();
-
-await insider.signUpConfirmation(customParameters: {'source': 'demo'});
 ```
 
-### Products
-
-`createNewProduct(productID, name, taxonomy, imageURL, price, currency)` returns a `FlutterInsiderProduct`; every setter returns the product.
+### Products, page visits and purchases
 
 ```dart
+// productID, name, taxonomy, imageURL, price, currency
 final product = insider.createNewProduct('sku-1', 'Sneaker',
     ['Shoes', 'Running'], 'https://example.com/sneaker.png', 99.9, 'USD')
-  ..setColor('red')
-  ..setSize('42')
-  ..setBrand('Acme')
-  ..setGender('unisex')
-  ..setDescription('Lightweight running shoe')
-  ..setSku('ACME-42-RED')
-  ..setGtin('0123456789012')
-  ..setGroupCode('SNEAKER')
-  ..setMultipack('1')
-  ..setProductType('footwear')
-  ..setProductURL('https://example.com/p/sku-1')
-  ..setTags(['summer', 'sale'])
-  ..setInStock(true)
-  ..setStock(10)
-  ..setQuantity(1)
   ..setSalePrice(79.9)
-  ..setShippingCost(4.99)
-  ..setVoucherName('WELCOME')
-  ..setVoucherDiscount(10)
-  ..setPromotionName('Summer')
-  ..setPromotionDiscount(5)
-  ..setCustomAttributeWithString('material', 'mesh')
-  ..setCustomAttributeWithInt('weight_g', 240)
-  ..setCustomAttributeWithDouble('rating', 4.6)
-  ..setCustomAttributeWithBoolean('eco', true)
-  ..setCustomAttributeWithDate('released', DateTime(2026, 3, 1))
-  ..setCustomAttributeWithArray('fits', ['wide'])
-  ..setCustomAttributeWithStringArray('colors', ['red', 'black'])
-  ..setCustomAttributeWithNumericArray('sizes', [41, 42, 43]);
+  ..setStock(10);
 
-// Read-only helpers on the product
-final bool sendable = product.hasSendablePrice;
-final Map<String, dynamic> required = product.productMustMap;
-final Map<String, dynamic> optional = product.productOptMap;
-```
-
-### Page visits
-
-Every page-visit call takes optional `customParameters`.
-
-```dart
-await insider.visitHomePage(customParameters: {'campaign': 'spring'});
+await insider.visitHomePage();
 await insider.visitListingPage(['Shoes', 'Running']);
 await insider.visitProductDetailPage(product);
-await insider.visitCartPage([product], saleID: 'sale-1');
-await insider.visitWishlistPage([product]);
-```
+await insider.visitCartPage([product]);
 
-### Cart, purchase and wishlist
-
-```dart
 await insider.itemAddedToCart(product);
-await insider.itemRemovedFromCart('sku-1', saleID: 'sale-1');
+await insider.itemRemovedFromCart('sku-1');
 await insider.cartCleared();
-await insider.itemPurchased('unique-sale-id', product,
-    customParameters: {'payment': 'card'});
-
-await insider.itemAddedToWishlist(product);
-await insider.itemRemovedFromWishlist('sku-1');
-await insider.wishlistCleared();
-```
-
-### Smart recommendations
-
-```dart
-final Map? recs = await insider.getSmartRecommendation(1, 'en_US', 'USD');
-final Map? similar =
-    await insider.getSmartRecommendationWithProduct(product, 1, 'en_US');
-final Map? byIDs = await insider.getSmartRecommendationWithProductIDs(
-    ['sku-1', 'sku-2'], 1, 'en_US', 'USD');
-await insider.clickSmartRecommendationProduct(1, product);
-```
-
-### Content optimizer
-
-`dataType` is `ContentOptimizerDataType.CONTENT` or `ContentOptimizerDataType.ELEMENT`.
-
-```dart
-final String? title = await insider.getContentStringWithName(
-    'home_title', 'Welcome', ContentOptimizerDataType.CONTENT);
-final int? columns = await insider.getContentIntWithName(
-    'grid_columns', 2, ContentOptimizerDataType.ELEMENT);
-final bool? showBanner = await insider.getContentBoolWithName(
-    'show_banner', false, ContentOptimizerDataType.ELEMENT);
-
-// Bypass the SDK cache
-await insider.getContentStringWithoutCache(
-    'home_title', 'Welcome', ContentOptimizerDataType.CONTENT);
-await insider.getContentIntWithoutCache(
-    'grid_columns', 2, ContentOptimizerDataType.ELEMENT);
-await insider.getContentBoolWithoutCache(
-    'show_banner', false, ContentOptimizerDataType.ELEMENT);
-
-await insider.markContentOptimizerAsSeen('home_title');
-```
-
-### Push notifications
-
-```dart
-await insider.registerWithQuietPermission(false); // false: show the prompt
-await insider.setActiveForegroundPushView();      // iOS: show pushes in foreground
-await insider.setForegroundPushCallback((Map<String, dynamic> push) {});
-await insider.setPushToken('fcm-or-apns-token');
-await insider.handleNotification({'data': {'source': 'Insider'}});
-await insider.triggerPushProcessWithNotificationData({'source': 'Insider'});
-```
-
-### In-app messages, links and internal browser
-
-```dart
-await insider.disableInAppMessages();
-await insider.enableInAppMessages();
-await insider.removeInapp();
-
-await insider.handleUniversalLink('https://example.com/promo');
-
-// LEFT, RIGHT or NONE
-await insider.setInternalBrowserCloseButtonPosition(
-    insider.closeButtonPosition.RIGHT);
-```
-
-### Message center
-
-```dart
-final List? messages = await insider.getMessageCenterData(
-    DateTime.now().subtract(const Duration(days: 30)), DateTime.now(), 20);
-final List? userMessages = await insider.getMessageCenterDataWithIdentifiers(
-    DateTime.now().subtract(const Duration(days: 30)), DateTime.now(),
-    identifiers, 20);
-```
-
-### App Cards
-
-`appCards` returns a `FlutterInsiderAppCards`. Calls that fail with a recoverable platform error throw an `InsiderAppCardsException` whose `error` carries an `InsiderAppCardsErrorCode` (`unknown`, `sdkNotInitialized`, `invalidParameter`, `networkError`, `serverError`, `parseError`) and a `message`.
-
-```dart
-final appCards = insider.appCards;
-
-try {
-  final InsiderAppCardCampaignsResponse? response =
-      await appCards.getCampaigns();
-  final List<InsiderAppCard> cards = response?.appCards ?? [];
-  final InsiderAppCard card = cards.first;
-  // card.id, card.type (InsiderAppCardType.MESSAGE / IMAGE), card.isRead,
-  // card.content?.title, card.images, card.buttons, card.action, card.categories
-
-  // By id list on the manager…
-  await appCards.markAsRead([card.id]);
-  await appCards.markAsUnread([card.id]);
-  await appCards.view(card);
-  await appCards.click(card);
-  await appCards.clickButton(card.buttons!.first);
-  await appCards.delete([card.id]);
-
-  // …or on the card and button themselves.
-  await card.markAsRead();
-  await card.markAsUnread();
-  await card.view();
-  await card.click();
-  await card.buttons!.first.click();
-  await card.delete();
-
-  // Actions: InsiderAppCardDeeplinkAction (url, deeplinkType, json,
-  // keysAndValues), InsiderAppCardOpenSettingsAction, InsiderAppCardFeedbackAction.
-  final action = card.action;
-  if (action is InsiderAppCardDeeplinkAction) {
-    print('${action.deeplinkType}: ${action.url}');
-    // deeplinkType: InsiderAppCardDeeplinkType.URL_SCHEME / INTERNAL / EXTERNAL / UNKNOWN
-  }
-} on InsiderAppCardsException catch (e) {
-  print('${e.error.code}: ${e.error.message}');
-}
-```
-
-Every App Card model also has `toMap()` and a static `fromMap(...)` for serialisation.
-
-### App Frames
-
-See [App Frames](#app-frames) for setup. The full widget surface:
-
-```dart
-InsiderAppFramesView(
-  placementId: 'home_page',
-  height: null,                 // fixed height; null sizes from the template
-  collapseOnDismiss: true,      // collapse to zero height on dismiss
-  gestureRecognizers: null,     // defaults to taps only
-  onStatusChanged: (status, previousStatus) {
-    if (status.isLoading) { /* resolving, downloading, rendering */ }
-    if (status.isError) { /* errorResolving, errorDownloading, errorRendering */ }
-  },
-  onLoadFailed: (InsiderAppFramesError error) {
-    // error.code (InsiderAppFramesErrorCode), error.message,
-    // error.dismissCode, error.cause
-  },
-  onHeightChanged: (double height) {},
-  onDismissRequested: () {},
-  onActionTriggered: (Map<String, dynamic> actionData) {},
-)
-```
-
-`InsiderAppFramesViewStatus`: `detached`, `noPlacement`, `disabled`, `resolving`, `downloading`, `rendering`, `unavailable`, `ready`, `dismissed`, `errorResolving`, `errorDownloading`, `errorRendering`, `unknown`.
-`InsiderAppFramesErrorCode`: `unknown`, `resolutionFailed`, `responseMalformed`, `downloadingFailed`, `placementUntrusted`, `contentDisplayFailed`, `renderingFailed`.
-
-### Event listener
-
-`events` returns a `FlutterInsiderEvents` that reports every event the SDK records.
-
-```dart
-final InsiderEventSubscription subscription =
-    await insider.events.addObserver((InsiderRecordedEvent event) {
-  print('${event.name} ${event.parameters} at ${event.recordedAt}');
-});
-
-if (!subscription.isCancelled) {
-  await subscription.cancel();
-}
-```
-
-### Privacy, consent and data collection
-
-```dart
-await insider.setGDPRConsent(true);
-await insider.setMobileAppAccess(true);
-
-await insider.enableIpCollection(true);
-await insider.enableCarrierCollection(true);
-await insider.enableLocationCollection(true);
-```
-
-### Geofencing
-
-```dart
-await insider.startTrackingGeofence();
-await insider.setAllowsBackgroundLocationUpdates(true);
+await insider.itemPurchased('unique-sale-id', product);
 ```
 
 ## License
