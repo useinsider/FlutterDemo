@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform, visibleForTesting;
 import 'package:flutter_insider/flutter_insider.dart';
 
 import 'package:flutter_demo/components/playground_console.dart';
@@ -16,11 +17,12 @@ import '../firebase_options.dart';
 bool _isInsiderMessage(RemoteMessage message) =>
     message.data['source'] == 'Insider';
 
+@visibleForTesting
+FirebaseOptions firebaseOptions = DefaultFirebaseOptions.currentPlatform;
+
 // Firebase raises a native exception on the placeholder's empty options; Dart cannot catch it.
-bool _firebaseConfigured() {
-  final options = DefaultFirebaseOptions.currentPlatform;
-  return options.appId.isNotEmpty && options.apiKey.isNotEmpty;
-}
+bool _firebaseConfigured() =>
+    firebaseOptions.appId.isNotEmpty && firebaseOptions.apiKey.isNotEmpty;
 
 /// Runs in its own isolate when a message arrives while the app is in the
 /// background or terminated, so Firebase has to be initialized again here.
@@ -28,7 +30,7 @@ bool _firebaseConfigured() {
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   if (_firebaseConfigured()) {
     try {
-      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+      await Firebase.initializeApp(options: firebaseOptions);
     } catch (error) {
       print('[FCM][background] Firebase initialization failed: $error');
     }
@@ -67,7 +69,7 @@ Future<bool> initFirebaseMessaging() async {
     return false;
   }
   try {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    await Firebase.initializeApp(options: firebaseOptions);
   } catch (error) {
     print('[FCM] Firebase initialization failed: $error');
     return false;

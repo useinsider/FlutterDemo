@@ -24,6 +24,15 @@ Future<void> _emitForegroundMessage(Map<String, String> data) =>
       (_) {},
     );
 
+Future<void> _emitTokenRefresh(String token) =>
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+      _messaging.name,
+      _messaging.codec
+          .encodeMethodCall(MethodCall('Messaging#onTokenRefresh', token)),
+      (_) {},
+    );
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -68,8 +77,25 @@ void main() {
     expect(insider.methods, <String>['handleNotification']);
   });
 
+  test('the background handler forwards an Insider push when Firebase fails',
+      () async {
+    final FirebaseOptions placeholder = firebaseOptions;
+    addTearDown(() => firebaseOptions = placeholder);
+    firebaseOptions = const FirebaseOptions(
+        apiKey: 'key', appId: 'app', messagingSenderId: '1', projectId: 'demo');
+
+    // Firebase has no native side here, so initializeApp throws.
+    await expectLater(
+        () => firebaseMessagingBackgroundHandler(
+            const RemoteMessage(data: <String, dynamic>{'source': 'Insider'})),
+        prints(startsWith('[FCM][background] Firebase initialization failed')));
+
+    expect(insider.methods, <String>['handleNotification']);
+  });
+
   // The token is logged once per process, so the iOS flow is a single test:
-  // APNs answers after two minutes, and Firebase reports the same token again.
+  // Firebase replaces its token during the wait, APNs answers after two
+  // minutes, and Firebase reports the same token again.
   testWidgets('keeps waiting for a late APNs token and logs the FCM token once',
       (WidgetTester tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
@@ -84,27 +110,26 @@ void main() {
       logFcmToken();
       await tester.pump(const Duration(seconds: 1));
       expect(PlaygroundLog.instance.lines, isEmpty);
+      await _emitTokenRefresh('refreshed-token');
+      await tester.pump();
+      expect(PlaygroundLog.instance.lines,
+          <String>['[FCM][token]: refreshed-token']);
       for (int i = 0; i < 120; i++) {
         await tester.pump(const Duration(seconds: 1));
       }
-      expect(PlaygroundLog.instance.lines,
-          <String>['[FCM][token]: APNs token not received yet']);
+      expect(PlaygroundLog.instance.lines.last,
+          '[FCM][token]: APNs token not received yet');
       expect(messagingCalls, isNot(contains('Messaging#getToken')));
 
       answer = (MethodCall call) => <String, String?>{'token': 'late-token'};
       await tester.pump(const Duration(seconds: 1));
       expect(PlaygroundLog.instance.lines.last, '[FCM][token]: late-token');
       for (int i = 0; i < 2; i++) {
-        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-          _messaging.name,
-          _messaging.codec.encodeMethodCall(
-              const MethodCall('Messaging#onTokenRefresh', 'late-token')),
-          (_) {},
-        );
+        await _emitTokenRefresh('late-token');
         await tester.pump();
       }
       expect(PlaygroundLog.instance.lines.last, '[FCM][token]: late-token');
-      expect(PlaygroundLog.instance.lines, hasLength(2));
+      expect(PlaygroundLog.instance.lines, hasLength(3));
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

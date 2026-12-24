@@ -587,7 +587,7 @@ The demo declares them in [`android/app/src/main/AndroidManifest.xml`](android/a
 
 > **Note:** On Android 12 (API 31) and above, an app that requests fine location must request coarse location too. Declare `ACCESS_COARSE_LOCATION` in your own manifest; this demo gets it only through a Huawei dependency, which the `+nh` build of the plugin does not include.
 
-The SDK does not show the Android permission prompts; your app must request each permission itself, for example with the `permission_handler` package. `registerWithQuietPermission` applies to iOS only. Until the user grants `POST_NOTIFICATIONS` on Android 13+, Insider pushes are not shown. Request the location permissions before calling `startTrackingGeofence()`.
+The SDK does not show the Android permission prompts; your app must request each permission itself, for example with the `permission_handler` package. `registerWithQuietPermission` applies to iOS only. Until the user grants `POST_NOTIFICATIONS` on Android 13+, Insider pushes are not shown; this demo requests it in [`MainActivity.kt`](android/app/src/main/kotlin/com/example/flutter_demo/MainActivity.kt). Request the location permissions before calling `startTrackingGeofence()`.
 
 ## Common SDK Calls
 
